@@ -1,12 +1,12 @@
 name: Check published setup
 
-# Every 4 hours: download each setup listed in SHA256SUMS from the download server and check that
+# Every 6 hours: download each setup listed in SHA256SUMS from the download server and check that
 # its SHA-256, the signature, the download page and the DNS TXT record all still agree with this
 # repository. Any difference fails the run and opens an issue.
 
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
   push:
     branches: [main]

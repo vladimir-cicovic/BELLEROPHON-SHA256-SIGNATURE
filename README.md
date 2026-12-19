@@ -50,7 +50,7 @@ The output must say `Good signature` and show the fingerprint above.
 
 ## Automatic check
 
-A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml)) runs every 4 hours. It downloads every setup listed in `SHA256SUMS` from the download server and checks that:
+A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml)) runs every 6 hours. It downloads every setup listed in `SHA256SUMS` from the download server and checks that:
 
 - the SHA-256 of the file on the server matches `SHA256SUMS`,
 - `SHA256SUMS.asc` is a good signature from key `6AF42799ED46A824626E9961C92A90E68B523DE3`,
