@@ -1,0 +1,103 @@
+name: Check published setup
+
+# Every 4 hours: download each setup listed in SHA256SUMS from the download server and check that
+# its SHA-256, the signature, the download page and the DNS TXT record all still agree with this
+# repository. Any difference fails the run and opens an issue.
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-sha256
+  cancel-in-progress: false
+
+env:
+  BASE_URL: https://www.vladimircicovic.com/bellerophone
+  KEY_FPR: 6AF42799ED46A824626E9961C92A90E68B523DE3
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify the signature in this repository
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --quiet --import bellerophon-release-public.asc
+          gpg --batch --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > status.txt 2> gpg.txt || { cat gpg.txt; exit 1; }
+          cat gpg.txt
+          # VALIDSIG ... <primary key fingerprint> is the last field
+          primary="$(awk '$2=="VALIDSIG"{print $NF}' status.txt)"
+          [ "$primary" = "$KEY_FPR" ] || { echo "::error::signature is not from $KEY_FPR (got '$primary')"; exit 1; }
+          echo "Good signature from $KEY_FPR"
+
+      - name: Check every published setup
+        run: |
+          set -euo pipefail
+          fail=0
+          err() { echo "::error::$1"; fail=1; }
+
+          # The copies on the server must be byte-identical to this repository.
+          for f in SHA256SUMS SHA256SUMS.asc bellerophon-release-public.asc; do
+            if curl -fsS --retry 3 -o "server-$f" "$BASE_URL/$f"; then
+              cmp -s "$f" "server-$f" || err "$f on the server differs from this repository"
+            else
+              err "cannot download $BASE_URL/$f"
+            fi
+          done
+
+          curl -fsS --retry 3 -o page.html "$BASE_URL/" || err "cannot download the download page"
+
+          while read -r sha name; do
+            [ -n "$name" ] || continue
+            echo "== $name"
+            if curl -fsS --retry 3 --max-time 900 -o "$name" "$BASE_URL/$name"; then
+              got="$(sha256sum "$name" | cut -d' ' -f1)"
+              size="$(stat -c %s "$name")"
+              echo "server file: $got ($size bytes)"
+              [ "$got" = "$sha" ] || err "$name: SHA-256 on the server is $got, expected $sha"
+            else
+              err "cannot download $BASE_URL/$name"
+            fi
+            rm -f "$name"
+
+            grep -q "$sha" page.html || err "$name: the download page does not show $sha"
+
+            ver="$(echo "$name" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 | tr . -)"
+            dns="sha256-$ver.bellerophon.vladimircicovic.com"
+            for r in "https://dns.google/resolve" "https://cloudflare-dns.com/dns-query"; do
+              txt="$(curl -fsS -H 'accept: application/dns-json' "$r?name=$dns&type=TXT" | jq -r '[.Answer[]?.data] | join(" ")' | tr -d '"')"
+              echo "DNS $dns via $r: $txt"
+              [ "$txt" = "$sha" ] || err "$name: DNS TXT $dns via $r is '$txt', expected $sha"
+            done
+          done < SHA256SUMS
+
+          exit $fail
+
+      - name: Open an issue on failure
+        if: failure() && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          open="$(gh issue list --repo "${{ github.repository }}" --state open --label integrity --json number --jq '.[0].number')"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "${{ github.repository }}" --body "Still failing: $run_url"
+          else
+            gh label create integrity --repo "${{ github.repository }}" --color B60205 --force >/dev/null
+            gh issue create --repo "${{ github.repository }}" --label integrity \
+              --title "Published setup does not match SHA256SUMS" \
+              --body "The integrity check failed. Do not download the setup until this is resolved. Details: $run_url"
+          fi

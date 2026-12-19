@@ -47,3 +47,17 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 ```
 
 The output must say `Good signature` and show the fingerprint above.
+
+## Automatic check
+
+A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml)) runs every 4 hours. It downloads every setup listed in `SHA256SUMS` from the download server and checks that:
+
+- the SHA-256 of the file on the server matches `SHA256SUMS`,
+- `SHA256SUMS.asc` is a good signature from key `6AF42799ED46A824626E9961C92A90E68B523DE3`,
+- `SHA256SUMS`, `SHA256SUMS.asc` and the public key on the server are identical to this repository,
+- the download page shows the same SHA-256,
+- the DNS TXT record (read through Google and Cloudflare DNS) has the same SHA-256.
+
+If anything differs, the run fails and an issue labelled `integrity` is opened in this repository.
+
+[![Check published setup](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/workflows/check-sha256.yml/badge.svg)](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/workflows/check-sha256.yml)
