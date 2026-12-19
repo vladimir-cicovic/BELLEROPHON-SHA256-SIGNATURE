@@ -1,5 +1,9 @@
 # BELLEROPHON-SHA256-SIGNATURE
 
+<!-- status:start -->
+Status not written yet: the first automatic check will fill this in.
+<!-- status:end -->
+
 | Version | File | SHA256 |
 |---|---|---|
 | 0.9.2 | [setup-bellerophone-0.9.2.exe](https://www.vladimircicovic.com/bellerophone/setup-bellerophone-0.9.2.exe) | `0350fd1c3a8a9d2b666fa9b59c55455d307875c42623e5fe069a1bf3b9432313` |
@@ -50,7 +54,7 @@ The output must say `Good signature` and show the fingerprint above.
 
 ## Automatic check
 
-A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml)) runs every 6 hours. It downloads every setup listed in `SHA256SUMS` from the download server and checks that:
+A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml)) runs every 8 hours. It downloads every setup listed in `SHA256SUMS` from the download server and checks that:
 
 - the SHA-256 of the file on the server matches `SHA256SUMS`,
 - `SHA256SUMS.asc` is a good signature from key `6AF42799ED46A824626E9961C92A90E68B523DE3`,
@@ -58,6 +62,13 @@ A GitHub Actions workflow ([check-sha256.yml](.github/workflows/check-sha256.yml
 - the download page shows the same SHA-256,
 - the DNS TXT record (read through Google and Cloudflare DNS) has the same SHA-256.
 
-If anything differs, the run fails and an issue labelled `integrity` is opened in this repository.
+Each run writes its result into the status block at the top of this page, with the time of the check.
 
-[![Check published setup](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/workflows/check-sha256.yml/badge.svg)](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/workflows/check-sha256.yml)
+What the badge means:
+
+- ![Setup verified](.github/badges/setup-ok.svg) **green**: at the last check every copy matched. The file on the server is the one that was signed. It is still worth checking the SHA-256 of your own download, as described above.
+- ![Do not install](.github/badges/setup-fail.svg) **red**: something did not match. Do not download or run the setup until the badge is green again. The list under the badge says what did not match. A red badge can also mean the server was briefly unreachable; the next run clears it if so.
+
+When the check fails, an issue labelled `integrity` is also opened in this repository.
+
+If the "Last check" time is more than a day old, the automatic check has stopped: do not rely on an old green badge.

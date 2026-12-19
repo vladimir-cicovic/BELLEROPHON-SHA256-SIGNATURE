@@ -1,18 +1,20 @@
 name: Check published setup
 
-# Every 6 hours: download each setup listed in SHA256SUMS from the download server and check that
+# Every 8 hours: download each setup listed in SHA256SUMS from the download server and check that
 # its SHA-256, the signature, the download page and the DNS TXT record all still agree with this
-# repository. Any difference fails the run and opens an issue.
+# repository. The result is written to the status block at the top of README.md (green or red
+# badge). Any difference also fails the run and opens an issue.
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */8 * * *"
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore: [README.md]
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 concurrency:
@@ -26,54 +28,54 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Verify the signature in this repository
+      - name: Check signature, server, page and DNS
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          : > errors.txt
+          err() { echo "::error::$1"; echo "$1" >> errors.txt; }
+          work="$(mktemp -d)"
+
+          # 1. Signature in this repository, made by the release key (VALIDSIG names the primary key).
           export GNUPGHOME="$(mktemp -d)"
           gpg --batch --quiet --import bellerophon-release-public.asc
-          gpg --batch --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > status.txt 2> gpg.txt || { cat gpg.txt; exit 1; }
-          cat gpg.txt
-          # VALIDSIG ... <primary key fingerprint> is the last field
-          primary="$(awk '$2=="VALIDSIG"{print $NF}' status.txt)"
-          [ "$primary" = "$KEY_FPR" ] || { echo "::error::signature is not from $KEY_FPR (got '$primary')"; exit 1; }
-          echo "Good signature from $KEY_FPR"
+          if gpg --batch --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > "$work/status.txt" 2> "$work/gpg.txt"; then
+            primary="$(awk '$2=="VALIDSIG"{print $NF}' "$work/status.txt")"
+            if [ "$primary" = "$KEY_FPR" ]; then echo "Good signature from $KEY_FPR"
+            else err "SHA256SUMS.asc is not signed by $KEY_FPR (got '$primary')"; fi
+          else
+            cat "$work/gpg.txt"; err "SHA256SUMS.asc is not a good signature of SHA256SUMS"
+          fi
 
-      - name: Check every published setup
-        run: |
-          set -euo pipefail
-          fail=0
-          err() { echo "::error::$1"; fail=1; }
-
-          # The copies on the server must be byte-identical to this repository.
+          # 2. The copies on the server must be byte-identical to this repository.
           for f in SHA256SUMS SHA256SUMS.asc bellerophon-release-public.asc; do
-            if curl -fsS --retry 3 -o "server-$f" "$BASE_URL/$f"; then
-              cmp -s "$f" "server-$f" || err "$f on the server differs from this repository"
+            if curl -fsS --retry 3 -o "$work/server-$f" "$BASE_URL/$f"; then
+              cmp -s "$f" "$work/server-$f" || err "$f on the server differs from this repository"
             else
               err "cannot download $BASE_URL/$f"
             fi
           done
 
-          curl -fsS --retry 3 -o page.html "$BASE_URL/" || err "cannot download the download page"
+          curl -fsS --retry 3 -o "$work/page.html" "$BASE_URL/" || err "cannot download the download page"
 
+          # 3. Every setup: file on the server, the page, and the DNS TXT record.
           while read -r sha name; do
             [ -n "$name" ] || continue
             echo "== $name"
-            if curl -fsS --retry 3 --max-time 900 -o "$name" "$BASE_URL/$name"; then
-              got="$(sha256sum "$name" | cut -d' ' -f1)"
-              size="$(stat -c %s "$name")"
-              echo "server file: $got ($size bytes)"
-              [ "$got" = "$sha" ] || err "$name: SHA-256 on the server is $got, expected $sha"
+            if curl -fsS --retry 3 --max-time 900 -o "$work/$name" "$BASE_URL/$name"; then
+              got="$(sha256sum "$work/$name" | cut -d' ' -f1)"
+              echo "server file: $got ($(stat -c %s "$work/$name") bytes)"
+              [ "$got" = "$sha" ] || err "$name: SHA-256 of the file on the server is $got, expected $sha"
             else
               err "cannot download $BASE_URL/$name"
             fi
-            rm -f "$name"
+            rm -f "$work/$name"
 
-            grep -q "$sha" page.html || err "$name: the download page does not show $sha"
+            grep -q "$sha" "$work/page.html" 2>/dev/null || err "$name: the download page does not show $sha"
 
             ver="$(echo "$name" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 | tr . -)"
             dns="sha256-$ver.bellerophon.vladimircicovic.com"
@@ -83,11 +85,52 @@ jobs:
               [ "$txt" = "$sha" ] || err "$name: DNS TXT $dns via $r is '$txt', expected $sha"
             done
           done < SHA256SUMS
+          exit 0
 
-          exit $fail
+      - name: Write the status into README.md
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os, re, datetime
+          errors = [l.strip() for l in open('errors.txt', encoding='utf-8')] if os.path.exists('errors.txt') else ['the check did not run']
+          errors = [e for e in errors if e]
+          files = [l.split()[1] for l in open('SHA256SUMS', encoding='utf-8') if len(l.split()) == 2]
+          now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+          run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          names = ', '.join(f'`{f}`' for f in files)
+          if not errors:
+              block = (f'![Setup verified](.github/badges/setup-ok.svg)\n\n'
+                       f'**Last check: {now}** ([run]({run})). {names} on the download server matches the signed '
+                       f'`SHA256SUMS`, and the download page and the DNS TXT record show the same SHA-256.\n')
+          else:
+              items = '\n'.join(f'- {e}' for e in errors)
+              block = (f'![Do not install](.github/badges/setup-fail.svg)\n\n'
+                       f'> [!CAUTION]\n'
+                       f'> **Last check: {now}** ([run]({run})) found a problem. **Do not download or run {names}** '
+                       f'until this badge is green again. If you already installed it, uninstall it and do not trust its results.\n\n'
+                       f'What did not match:\n\n{items}\n')
+          text = open('README.md', encoding='utf-8').read()
+          new = re.sub(r'<!-- status:start -->.*?<!-- status:end -->',
+                       '<!-- status:start -->\n' + block + '<!-- status:end -->', text, flags=re.S)
+          open('README.md', 'w', encoding='utf-8', newline='\n').write(new)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then echo "README unchanged"; exit 0; fi
+          git commit -q -m "Status: $( [ -s errors.txt ] && echo 'NOT OK' || echo 'OK' ) ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          for i in 1 2 3; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break
+            sleep 5
+          done
+
+      - name: Fail when anything did not match
+        run: |
+          if [ -s errors.txt ]; then cat errors.txt; exit 1; fi
+          echo "All checks passed."
 
       - name: Open an issue on failure
-        if: failure() && github.event_name != 'push'
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
