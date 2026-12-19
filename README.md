@@ -26,6 +26,8 @@ DNS TXT record:
 Resolve-DnsName -Type TXT sha256-0-9-2.bellerophon.vladimircicovic.com
 ```
 
+Or open the same record in the browser through Google Public DNS: [sha256-0-9-2.bellerophon.vladimircicovic.com](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT). The hash is in the `data` field of the answer.
+
 Download page: https://www.vladimircicovic.com/bellerophone/
 
 ## Release signing key (OpenPGP)

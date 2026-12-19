@@ -98,10 +98,14 @@ jobs:
           now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
           run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
           names = ', '.join(f'`{f}`' for f in files)
+          def dns_link(f):
+              ver = '-'.join(re.search(r'\d+(?:\.\d+)+', f).group(0).split('.'))
+              return f'https://dns.google/query?name=sha256-{ver}.bellerophon.vladimircicovic.com&rr_type=TXT'
+          dns = ', '.join(f'[DNS TXT record]({dns_link(f)})' for f in files)
           if not errors:
               block = (f'![Setup verified](.github/badges/setup-ok.svg)\n\n'
                        f'**Last check: {now}** ([run]({run})). {names} on the download server matches the signed '
-                       f'`SHA256SUMS`, and the download page and the DNS TXT record show the same SHA-256.\n')
+                       f'`SHA256SUMS`, and the download page and the {dns} show the same SHA-256.\n')
           else:
               items = '\n'.join(f'- {e}' for e in errors)
               block = (f'![Do not install](.github/badges/setup-fail.svg)\n\n'
