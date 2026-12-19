@@ -1,7 +1,9 @@
 # BELLEROPHON-SHA256-SIGNATURE
 
 <!-- status:start -->
-Status not written yet: the first automatic check will fill this in.
+![Setup verified](.github/badges/setup-ok.svg)
+
+**Last check: 2026-12-19 09:58 UTC** ([run](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/runs/50473463624)). `setup-bellerophone-0.9.2.exe` on the download server matches the signed `SHA256SUMS`, and the download page and the DNS TXT record show the same SHA-256.
 <!-- status:end -->
 
 | Version | File | SHA256 |
