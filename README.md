@@ -40,7 +40,7 @@ gpg --keyserver hkps://keys.openpgp.org --recv-keys 6AF42799ED46A824626E9961C92A
 gpg --import bellerophon-release-public.asc
 ```
 
-When a release ships `SHA256SUMS` and `SHA256SUMS.asc`, verify them with:
+Version 0.9.2 is signed: [SHA256SUMS](SHA256SUMS) and [SHA256SUMS.asc](SHA256SUMS.asc) are in this repository and on the download page. Verify them with:
 
 ```powershell
 gpg --verify SHA256SUMS.asc SHA256SUMS
