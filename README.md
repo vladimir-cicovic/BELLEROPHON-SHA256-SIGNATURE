@@ -21,3 +21,29 @@ Resolve-DnsName -Type TXT sha256-0-9-2.bellerophon.vladimircicovic.com
 ```
 
 Download page: https://www.vladimircicovic.com/bellerophone/
+
+## Release signing key (OpenPGP)
+
+```
+Vladimir Cicovic (Bellerophon release signing) <vladimir@vladimircicovic.com>
+ed25519, fingerprint:
+6AF4 2799 ED46 A824 626E  9961 C92A 90E6 8B52 3DE3
+```
+
+The public key is in this repository ([bellerophon-release-public.asc](bellerophon-release-public.asc)) and on keys.openpgp.org. The fingerprint is also on the download page. Compare it before you trust a signature.
+
+Import the key:
+
+```powershell
+gpg --keyserver hkps://keys.openpgp.org --recv-keys 6AF42799ED46A824626E9961C92A90E68B523DE3
+# or
+gpg --import bellerophon-release-public.asc
+```
+
+When a release ships `SHA256SUMS` and `SHA256SUMS.asc`, verify them with:
+
+```powershell
+gpg --verify SHA256SUMS.asc SHA256SUMS
+```
+
+The output must say `Good signature` and show the fingerprint above.
