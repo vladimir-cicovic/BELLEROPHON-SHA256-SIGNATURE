@@ -135,11 +135,7 @@ jobs:
           now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
           run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
           names = ', '.join(f'`{f}`' for f in files) or 'the files'
-          def dns_link(f):
-              ver = '-'.join(re.search(r'\d+(?:\.\d+)+', f).group(0).split('.'))
-              infix = 'bellerophon-linux' if f.endswith('.deb') else 'bellerophon'
-              return f'https://dns.google/query?name=sha256-{ver}.{infix}.vladimircicovic.com&rr_type=TXT'
-          dns = 'DNS TXT records (' + ', '.join(f'[{f}]({dns_link(f)})' for f in files) + ')'
+          dns = '[DNS TXT records](#dns-check)'
           if not errors:
               block = (f'![Setup verified](.github/badges/setup-ok.svg)\n\n'
                        f'**Last check: {now}** ([run]({run})). {names} on the download server match the signed '

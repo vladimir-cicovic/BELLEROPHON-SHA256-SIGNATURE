@@ -3,16 +3,36 @@
 <!-- status:start -->
 ![Setup verified](.github/badges/setup-ok.svg)
 
-**Last check: 2026-12-21 12:13 UTC** ([run](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/runs/50797940776)). `setup-bellerophone-0.9.3.exe`, `bellerophon_0.9.3_amd64.deb`, `setup-bellerophone-0.9.2.exe` on the download server match the signed SHA-256 lists, and the download page and the DNS TXT records ([setup-bellerophone-0.9.3.exe](https://dns.google/query?name=sha256-0-9-3.bellerophon.vladimircicovic.com&rr_type=TXT), [bellerophon_0.9.3_amd64.deb](https://dns.google/query?name=sha256-0-9-3.bellerophon-linux.vladimircicovic.com&rr_type=TXT), [setup-bellerophone-0.9.2.exe](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT)) show the same SHA-256.
+**Last check: 2026-12-21 12:13 UTC** ([run](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/runs/50797940776)). `setup-bellerophone-0.9.3.exe`, `bellerophon_0.9.3_amd64.deb`, `setup-bellerophone-0.9.2.exe` on the download server match the signed SHA-256 lists, and the download page and the [DNS TXT records](#dns-check) show the same SHA-256.
 <!-- status:end -->
 
-| Version | Platform | File | SHA256 | DNS TXT |
-|---|---|---|---|---|
-| 0.9.3 | Windows 10 / 11 | [setup-bellerophone-0.9.3.exe](https://www.vladimircicovic.com/bellerophone/setup-bellerophone-0.9.3.exe) | `7002ba27ad52c9a5e7e5320b9dc04b61a10f56cba02c889d10b27357770e84fa` | [sha256-0-9-3.bellerophon](https://dns.google/query?name=sha256-0-9-3.bellerophon.vladimircicovic.com&rr_type=TXT) |
-| 0.9.3 | Ubuntu 24.04+ (amd64) | [bellerophon_0.9.3_amd64.deb](https://www.vladimircicovic.com/bellerophone/bellerophon_0.9.3_amd64.deb) | `30d6dedfb7f9c60f71c06ee671a93b2801b6ea2374b25f83d1d95d04fb0d409c` | [sha256-0-9-3.bellerophon-linux](https://dns.google/query?name=sha256-0-9-3.bellerophon-linux.vladimircicovic.com&rr_type=TXT) |
-| 0.9.2 | Windows 10 / 11 | [setup-bellerophone-0.9.2.exe](https://www.vladimircicovic.com/bellerophone/setup-bellerophone-0.9.2.exe) | `0350fd1c3a8a9d2b666fa9b59c55455d307875c42623e5fe069a1bf3b9432313` | [sha256-0-9-2.bellerophon](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT) |
+| Version | Platform | File | SHA256 |
+|---|---|---|---|
+| 0.9.3 | Windows 10 / 11 | [setup-bellerophone-0.9.3.exe](https://www.vladimircicovic.com/bellerophone/setup-bellerophone-0.9.3.exe) | `7002ba27ad52c9a5e7e5320b9dc04b61a10f56cba02c889d10b27357770e84fa` |
+| 0.9.3 | Ubuntu 24.04+ (amd64) | [bellerophon_0.9.3_amd64.deb](https://www.vladimircicovic.com/bellerophone/bellerophon_0.9.3_amd64.deb) | `30d6dedfb7f9c60f71c06ee671a93b2801b6ea2374b25f83d1d95d04fb0d409c` |
+| 0.9.2 | Windows 10 / 11 | [setup-bellerophone-0.9.2.exe](https://www.vladimircicovic.com/bellerophone/setup-bellerophone-0.9.2.exe) | `0350fd1c3a8a9d2b666fa9b59c55455d307875c42623e5fe069a1bf3b9432313` |
 
 The newest version is 0.9.3. Older versions stay on the download server and in this table; their signed lists are in [releases/](releases/).
+
+## DNS check
+
+Each file also has its SHA-256 in a DNS TXT record. The value must be the same as in the table above.
+
+| Version | File | DNS TXT record |
+|---|---|---|
+| 0.9.3 | `setup-bellerophone-0.9.3.exe` | [sha256-0-9-3.bellerophon.vladimircicovic.com](https://dns.google/query?name=sha256-0-9-3.bellerophon.vladimircicovic.com&rr_type=TXT) |
+| 0.9.3 | `bellerophon_0.9.3_amd64.deb` | [sha256-0-9-3.bellerophon-linux.vladimircicovic.com](https://dns.google/query?name=sha256-0-9-3.bellerophon-linux.vladimircicovic.com&rr_type=TXT) |
+| 0.9.2 | `setup-bellerophone-0.9.2.exe` | [sha256-0-9-2.bellerophon.vladimircicovic.com](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT) |
+
+The links open the record through Google Public DNS; the hash is in the `data` field of the answer. From a terminal:
+
+```powershell
+Resolve-DnsName -Type TXT sha256-0-9-3.bellerophon.vladimircicovic.com
+```
+
+```bash
+dig +short TXT sha256-0-9-3.bellerophon-linux.vladimircicovic.com
+```
 
 ## How to verify
 
@@ -26,11 +46,7 @@ Hash of the downloaded file (PowerShell):
 Get-FileHash .\setup-bellerophone-0.9.3.exe -Algorithm SHA256
 ```
 
-DNS TXT record:
-
-```powershell
-Resolve-DnsName -Type TXT sha256-0-9-3.bellerophon.vladimircicovic.com
-```
+DNS TXT record: see [DNS check](#dns-check).
 
 Signed list: [SHA256SUMS](SHA256SUMS) and [SHA256SUMS.asc](SHA256SUMS.asc).
 
@@ -46,11 +62,7 @@ Tested on Ubuntu 24.04 LTS and 26.04 LTS. Hash of the downloaded file:
 sha256sum bellerophon_0.9.3_amd64.deb
 ```
 
-DNS TXT record:
-
-```bash
-dig +short TXT sha256-0-9-3.bellerophon-linux.vladimircicovic.com
-```
+DNS TXT record: see [DNS check](#dns-check).
 
 Signed list and the package's own signature: [sha256-0-9-3.bellerophon-linux](sha256-0-9-3.bellerophon-linux), [sha256-0-9-3.bellerophon-linux.asc](sha256-0-9-3.bellerophon-linux.asc), [bellerophon_0.9.3_amd64.deb.asc](bellerophon_0.9.3_amd64.deb.asc). The .deb also carries a debsigs signature (`_gpgorigin`) made with the same key.
 
@@ -60,8 +72,6 @@ sha256sum -c sha256-0-9-3.bellerophon-linux
 gpg --verify bellerophon_0.9.3_amd64.deb.asc bellerophon_0.9.3_amd64.deb
 sudo apt install ./bellerophon_0.9.3_amd64.deb
 ```
-
-Or open any DNS record from the table in the browser through Google Public DNS. The hash is in the `data` field of the answer.
 
 Download page: https://www.vladimircicovic.com/bellerophone/
 
