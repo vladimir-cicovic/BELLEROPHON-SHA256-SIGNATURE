@@ -3,7 +3,7 @@
 <!-- status:start -->
 ![Setup verified](.github/badges/setup-ok.svg)
 
-**Last check: 2026-12-21 05:28 UTC** ([run](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/runs/50735501234)). `setup-bellerophone-0.9.2.exe` on the download server matches the signed `SHA256SUMS`, and the download page and the [DNS TXT record](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT) show the same SHA-256.
+**Last check: 2026-12-21 12:13 UTC** ([run](https://github.com/vladimir-cicovic/BELLEROPHON-SHA256-SIGNATURE/actions/runs/50797940776)). `setup-bellerophone-0.9.3.exe`, `bellerophon_0.9.3_amd64.deb`, `setup-bellerophone-0.9.2.exe` on the download server match the signed SHA-256 lists, and the download page and the DNS TXT records ([setup-bellerophone-0.9.3.exe](https://dns.google/query?name=sha256-0-9-3.bellerophon.vladimircicovic.com&rr_type=TXT), [bellerophon_0.9.3_amd64.deb](https://dns.google/query?name=sha256-0-9-3.bellerophon-linux.vladimircicovic.com&rr_type=TXT), [setup-bellerophone-0.9.2.exe](https://dns.google/query?name=sha256-0-9-2.bellerophon.vladimircicovic.com&rr_type=TXT)) show the same SHA-256.
 <!-- status:end -->
 
 | Version | Platform | File | SHA256 | DNS TXT |
