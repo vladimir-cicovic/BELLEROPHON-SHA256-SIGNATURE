@@ -1,3 +1,4 @@
 SHA256SUMS -text
 *.asc -text
+sha256-*.bellerophon-linux -text
 .github/badges/*.svg text eol=lf

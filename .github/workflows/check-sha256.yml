@@ -1,9 +1,14 @@
 name: Check published setup
 
-# Every 8 hours: download each setup listed in SHA256SUMS from the download server and check that
-# its SHA-256, the signature, the download page and the DNS TXT record all still agree with this
-# repository. The result is written to the status block at the top of README.md (green or red
-# badge). Any difference also fails the run and opens an issue.
+# Every 8 hours: download every file listed in the signed SHA-256 lists from the download server and
+# check that its SHA-256, the signature, the download page and the DNS TXT record all still agree
+# with this repository. The result is written to the status block at the top of README.md (green or
+# red badge). Any difference also fails the run and opens an issue.
+#
+# Lists checked:
+#   SHA256SUMS                       current Windows setup, DNS sha256-<ver>.bellerophon...
+#   sha256-<ver>.bellerophon-linux   current Linux .deb, DNS sha256-<ver>.bellerophon-linux...
+#   releases/<ver>/SHA256SUMS        older setups still on the server (not on the page any more)
 
 on:
   schedule:
@@ -33,58 +38,89 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check signature, server, page and DNS
+      - name: Check signatures, server, page and DNS
         run: |
           set -uo pipefail
           : > errors.txt
+          : > checked.txt
           err() { echo "::error::$1"; echo "$1" >> errors.txt; }
           work="$(mktemp -d)"
-
-          # 1. Signature in this repository, made by the release key (VALIDSIG names the primary key).
           export GNUPGHOME="$(mktemp -d)"
           gpg --batch --quiet --import bellerophon-release-public.asc
-          if gpg --batch --status-fd 1 --verify SHA256SUMS.asc SHA256SUMS > "$work/status.txt" 2> "$work/gpg.txt"; then
-            primary="$(awk '$2=="VALIDSIG"{print $NF}' "$work/status.txt")"
-            if [ "$primary" = "$KEY_FPR" ]; then echo "Good signature from $KEY_FPR"
-            else err "SHA256SUMS.asc is not signed by $KEY_FPR (got '$primary')"; fi
-          else
-            cat "$work/gpg.txt"; err "SHA256SUMS.asc is not a good signature of SHA256SUMS"
-          fi
 
-          # 2. The copies on the server must be byte-identical to this repository.
-          for f in SHA256SUMS SHA256SUMS.asc bellerophon-release-public.asc; do
-            if curl -fsS --retry 3 -o "$work/server-$f" "$BASE_URL/$f"; then
-              cmp -s "$f" "$work/server-$f" || err "$f on the server differs from this repository"
+          # Signature of a file in this repository, made by the release key (VALIDSIG names the primary key).
+          verify() {   # verify <signature> <file>
+            if gpg --batch --status-fd 1 --verify "$1" "$2" > "$work/status.txt" 2> "$work/gpg.txt"; then
+              primary="$(awk '$2=="VALIDSIG"{print $NF}' "$work/status.txt")"
+              if [ "$primary" = "$KEY_FPR" ]; then echo "Good signature on $2 from $KEY_FPR"
+              else err "$1 is not signed by $KEY_FPR (got '$primary')"; fi
             else
-              err "cannot download $BASE_URL/$f"
+              cat "$work/gpg.txt"; err "$1 is not a good signature of $2"
             fi
-          done
+          }
+
+          # The copies on the server must be byte-identical to this repository.
+          same_on_server() {   # same_on_server <file>
+            if curl -fsS --retry 3 -o "$work/server" "$BASE_URL/$1"; then
+              cmp -s "$1" "$work/server" || err "$1 on the server differs from this repository"
+            else
+              err "cannot download $BASE_URL/$1"
+            fi
+          }
 
           curl -fsS --retry 3 -o "$work/page.html" "$BASE_URL/" || err "cannot download the download page"
 
-          # 3. Every setup: file on the server, the page, and the DNS TXT record.
-          while read -r sha name; do
-            [ -n "$name" ] || continue
-            echo "== $name"
-            if curl -fsS --retry 3 --max-time 900 -o "$work/$name" "$BASE_URL/$name"; then
-              got="$(sha256sum "$work/$name" | cut -d' ' -f1)"
-              echo "server file: $got ($(stat -c %s "$work/$name") bytes)"
-              [ "$got" = "$sha" ] || err "$name: SHA-256 of the file on the server is $got, expected $sha"
-            else
-              err "cannot download $BASE_URL/$name"
-            fi
-            rm -f "$work/$name"
+          # One signed list: every file in it on the server, on the page (current lists only), and in DNS.
+          check_list() {   # check_list <list> <dns infix> <page: yes|no>
+            list="$1"; infix="$2"; onpage="$3"
+            verify "$list.asc" "$list"
+            while read -r sha name; do
+              [ -n "$name" ] || continue
+              echo "== $name ($list)"
+              echo "$name" >> checked.txt
+              if curl -fsS --retry 3 --max-time 900 -o "$work/$name" "$BASE_URL/$name"; then
+                got="$(sha256sum "$work/$name" | cut -d' ' -f1)"
+                echo "server file: $got ($(stat -c %s "$work/$name") bytes)"
+                [ "$got" = "$sha" ] || err "$name: SHA-256 of the file on the server is $got, expected $sha"
+              else
+                err "cannot download $BASE_URL/$name"
+              fi
+              rm -f "$work/$name"
 
-            grep -q "$sha" "$work/page.html" 2>/dev/null || err "$name: the download page does not show $sha"
+              if [ "$onpage" = yes ]; then
+                grep -q "$sha" "$work/page.html" 2>/dev/null || err "$name: the download page does not show $sha"
+              fi
 
-            ver="$(echo "$name" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 | tr . -)"
-            dns="sha256-$ver.bellerophon.vladimircicovic.com"
-            for r in "https://dns.google/resolve" "https://cloudflare-dns.com/dns-query"; do
-              txt="$(curl -fsS -H 'accept: application/dns-json' "$r?name=$dns&type=TXT" | jq -r '[.Answer[]?.data] | join(" ")' | tr -d '"')"
-              echo "DNS $dns via $r: $txt"
-              [ "$txt" = "$sha" ] || err "$name: DNS TXT $dns via $r is '$txt', expected $sha"
-            done
-          done < SHA256SUMS
+              ver="$(echo "$name" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 | tr . -)"
+              dns="sha256-$ver.$infix.vladimircicovic.com"
+              for r in "https://dns.google/resolve" "https://cloudflare-dns.com/dns-query"; do
+                txt="$(curl -fsS -H 'accept: application/dns-json' "$r?name=$dns&type=TXT" | jq -r '[.Answer[]?.data] | join(" ")' | tr -d '"')"
+                echo "DNS $dns via $r: $txt"
+                [ "$txt" = "$sha" ] || err "$name: DNS TXT $dns via $r is '$txt', expected $sha"
+              done
+            done < "$list"
+          }
+
+          # Current Windows setup.
+          for f in SHA256SUMS SHA256SUMS.asc bellerophon-release-public.asc; do same_on_server "$f"; done
+          check_list SHA256SUMS bellerophon yes
+
+          # Current Linux package: the SHA-256 list, its signature and the .deb's own signature.
+          for list in sha256-*.bellerophon-linux; do
+            [ -e "$list" ] || continue
+            for f in "$list" "$list.asc"; do same_on_server "$f"; done
+            check_list "$list" bellerophon-linux yes
+            while read -r sha name; do
+              [ -n "$name" ] || continue
+              same_on_server "$name.asc"
+            done < "$list"
+          done
+
+          # Older setups that stay on the server.
+          for list in releases/*/SHA256SUMS; do
+            [ -e "$list" ] || continue
+            check_list "$list" bellerophon no
+          done
           exit 0
 
       - name: Write the status into README.md
@@ -94,18 +130,20 @@ jobs:
           import os, re, datetime
           errors = [l.strip() for l in open('errors.txt', encoding='utf-8')] if os.path.exists('errors.txt') else ['the check did not run']
           errors = [e for e in errors if e]
-          files = [l.split()[1] for l in open('SHA256SUMS', encoding='utf-8') if len(l.split()) == 2]
+          files = [l.strip() for l in open('checked.txt', encoding='utf-8')] if os.path.exists('checked.txt') else []
+          files = [f for f in files if f]
           now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
           run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-          names = ', '.join(f'`{f}`' for f in files)
+          names = ', '.join(f'`{f}`' for f in files) or 'the files'
           def dns_link(f):
               ver = '-'.join(re.search(r'\d+(?:\.\d+)+', f).group(0).split('.'))
-              return f'https://dns.google/query?name=sha256-{ver}.bellerophon.vladimircicovic.com&rr_type=TXT'
-          dns = ', '.join(f'[DNS TXT record]({dns_link(f)})' for f in files)
+              infix = 'bellerophon-linux' if f.endswith('.deb') else 'bellerophon'
+              return f'https://dns.google/query?name=sha256-{ver}.{infix}.vladimircicovic.com&rr_type=TXT'
+          dns = 'DNS TXT records (' + ', '.join(f'[{f}]({dns_link(f)})' for f in files) + ')'
           if not errors:
               block = (f'![Setup verified](.github/badges/setup-ok.svg)\n\n'
-                       f'**Last check: {now}** ([run]({run})). {names} on the download server matches the signed '
-                       f'`SHA256SUMS`, and the download page and the {dns} show the same SHA-256.\n')
+                       f'**Last check: {now}** ([run]({run})). {names} on the download server match the signed '
+                       f'SHA-256 lists, and the download page and the {dns} show the same SHA-256.\n')
           else:
               items = '\n'.join(f'- {e}' for e in errors)
               block = (f'![Do not install](.github/badges/setup-fail.svg)\n\n'
